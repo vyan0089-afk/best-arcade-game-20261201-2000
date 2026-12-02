@@ -1,60 +1,64 @@
-# Konsep — BENTUK! (Arcade, 2 Des 2026)
+# Konsep — BENTUK! v2 (Arcade, 2 Des 2026)
 
-## 5 konsep (1 kalimat: aksi — tujuan — twist)
+## Inti (TETAP dari v1 — perintah Al: lipatgandakan interaktivitas & daya tarik, bukan ganti game)
 
-1. **BENTUK!** — Pemain mengubah bentuk (batu/gunting/kertas) untuk
-   mengalahkan musuh yang berlawanan jenis, tapi bentuk yang salah saat
-   bersentuhan justru membunuhmu.
-2. **Kuali Panas** — Koki jalanan menangkap bahan yang jatuh ke wajan
-   untuk memenuhi pesanan, tapi bahan busuk yang tertangkap menghanguskan
-   wajan dan memutus combo.
-3. **Lentera Pasar Malam** — Penjaga lentera memperbesar cahaya untuk
-   mengusir kegelapan, tapi cahaya yang makin terang justru memanggil
-   makin banyak makhluk gelap.
-4. **Mercusuar Terakhir** — Penjaga mercusuar memutar sorotan untuk
-   menuntun kapal pulang, tapi sorotan yang sama membangunkan monster
-   laut yang mengikuti cahaya.
-5. **Tukang Tambal Galaksi** — Montir stasiun menambal kebocoran dengan
-   menekan panel yang benar, tapi setiap tambalan menguras oksigen yang
-   juga jadi skor.
+Pemain mengubah bentuk (batu/gunting/kertas) untuk mengalahkan musuh yang
+berlawanan jenis, tapi bentuk yang salah saat bersentuhan justru membunuhmu.
+BATU menghancurkan GUNTING, GUNTING memotong KERTAS, KERTAS membungkus BATU.
+Bentuk sama = mental. Tes keunikan v1 sudah lulus (mekanik morph RPS sebagai
+pusat, bukan tempelan; keputusan tiap detik: bentuk apa, kapan morph, kapan
+dash, kejar emas atau aman).
+
+## 5 konsep tambahan v2 (1 kalimat: aksi — tujuan — twist) — dipilih 1 paket
+
+1. **Musik + Orkestra Aksi** — Musik latar chiptune yang temponya naik
+   tiap gelombang + SFX kaya, tapi musik yang sama jadi metronom bahaya:
+   ketukan menandai kapan raja berubah bentuk.
+2. **Kartu Peningkatan** — Tiap gelombang bersih, pilih 1 dari 3 kartu
+   upgrade (nyawa, cooldown, kecepatan, combo), tapi pilihanmu mengunci
+   gaya main sampai akhir.
+3. **Power-up Arena** — Power-up jatuh dari musuh yang dibunuh (perisai,
+   magnet, slow-mo, hati), tapi mengambilnya berarti masuk ke kerumunan.
+4. **Zona Bonus** — Cincin bonus muncul tiap gelombang ke-3: bunuhan di
+   dalamnya bernilai ganda, tapi cincinnya menyusut dan musuh berkumpul
+   di sana.
+5. **Bestiary Musuh** — 5 perilaku musuh baru (penembak, pembelah,
+   penghindar, pemantul, emas) + raja yang memanggil anak buah, tapi tiap
+   jenis menuntut bentuk dan posisi yang berbeda.
+
+**Dipilih: SEMUA kecuali inti paket 4 berdiri sendiri** — v2 = paket 1
+(musik latar + SFX kaya) + paket 2 (kartu peningkatan antar gelombang) +
+paket 3 (power-up) + paket 5 (bestiary + raja lebih berkesan) + Zona Bonus
+(paket 4) sebagai momen risiko-hadiah tiap gelombang ke-3. Bukan satu
+tambahan, tapi lapisan di SEMUA sumbu: suara, kontrol, keputusan,
+variasi, umpan balik.
 
 ## Coret klise
 
-- #2 Kuali Panas: keluarga "kumpulkan item sambil hindari musuh" — klise.
-- #3 Lentera: keluarga kumpul-bahan + hindari gelap — klise.
-- #5 Tambal Galaksi: keluarga whack-a-mole (tekan panel yang benar) — klise.
-- #4 Mercusuar: lebih orisinal, tapi rotasi sorotan kurang terbaca di
-  screenshot diam dan pola geraknya pasif.
-- **Dipilih: #1 BENTUK!** — mekanik morph batu-gunting-kertas sebagai
-  pusat permainan, bukan tempelan.
+- Bukan "tambah musuh lebih banyak saja" (kuantitas tanpa perilaku baru).
+- Bukan "skin baru" (ganti palet tanpa mekanik).
+- Bukan mode kedua (mis. mode cerita) yang memecah fokus arcade.
 
-## Tes keunikan (harus lulus semua)
+## Tes keunikan v2 (harus lulus semua)
 
-- [x] Satu kalimat deskripsi tidak bisa dipakai untuk 10 game lain.
-- [x] Satu mekanik yang tidak umum di genre ini (morph RPS) dan menjadi
-      pusat permainan.
-- [x] Keputusan menarik tiap beberapa detik: bentuk apa, kapan morph
-      (cooldown), posisi, kapan dash, kejar musuh emas atau aman.
-- [x] Identitas visual spesifik: palet terbatas (krem kertas, tinta,
-      merah, teal, amber), glyph RPS besar yang terbaca, HUD konsisten,
-      suara sendiri (judul, nama musuh, alasan kematian berbahasa
-      Indonesia).
-- [x] Nama, dunia, dan teks punya suara sendiri: "BENTUK!", Si Batu,
-      Si Gunting, Si Kertas, "Gunting memotong Kertasmu!".
+- [x] Deskripsi v2 tidak bisa dipakai untuk 10 game lain: morph RPS +
+      kartu upgrade + zona bonus + musik yang naik tempo.
+- [x] Mekanik pusat tetap morph RPS; tambahan memperdalam, bukan mengganti.
+- [x] Keputusan menarik tiap beberapa detik: bentuk, morph, dash, ambil
+      power-up atau tidak, kartu upgrade apa, masuk zona bonus atau tidak.
+- [x] Identitas visual spesifik: palet krem kertas/tinta/merah/teal/amber,
+      glyph RPS vektor besar, pemain BERBEDA JELAS dari musuh kertas
+      (outline tebal + wajah + lencana bintang + ukuran lebih besar),
+      tema arena berganti tiap 3 gelombang.
+- [x] Suara sendiri: judul, nama musuh, alasan kematian berbahasa
+      Indonesia; musik chiptune prosedural.
 
-## Aturan inti (dipelajari 10 detik, dikuasai 100 ronde)
+## Perbaikan batas jujur v1 (WAJIB di v2)
 
-Bentukmu harus MENGALAHKAN bentuk musuh yang menyentuhmu:
-BATU menghancurkan GUNTING, GUNTING memotong KERTAS, KERTAS membungkus
-BATU. Bentuk sama = mental (tidak mati, tidak membunuh). Bentuk yang
-kalah = kehilangan 1 nyawa, dengan alasan yang jelas.
-
-## Risiko vs hadiah (skor membayar risiko)
-
-- Bunuh lawan (counter): 10 × pengali combo (x1–x5, naik per bunuh
-  beruntun tanpa kena hit, reset saat kena hit).
-- Musuh emas (Koin Emas, langka, cepat, tipenya berganti cepat): 500.
-- Raja tiap gelombang ke-5 (besar, tipenya berganti tiap 2 detik): 500.
-- Bonus clear gelombang: 50 × nomor gelombang.
-- Risiko: morph punya cooldown 0,6 dtk — morph di saat yang salah =
-  mati. Dash (Space) punya cooldown 1,2 dtk.
+1. Musik latar ADA (v1: hanya SFX) — loop chiptune WebAudio, tempo naik
+   per gelombang, M untuk mute semua audio.
+2. Auto-pause saat tab berpindah (v1: tidak ada) — visibilitychange +
+   blur → jeda otomatis + spanduk "JEDA OTOMATIS".
+3. Pemain vs musuh KERTAS langsung beda (v1: mirip sekilas) — pemain:
+   outline hitam tebal + wajah + lencana bintang + 20% lebih besar;
+   musuh kertas: cakram krem polos, outline tipis, tanpa wajah.
