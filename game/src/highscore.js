@@ -1,21 +1,21 @@
-// BENTUK! v2 — best score in localStorage, guarded so a blocked storage
-// never crashes the game.
+// WARNA! v3 — highscore: best score in localStorage, failure-proof.
+// One job: load/save the best score. Never throws.
+const KEY = 'warna-arcade-v3-highscore';
 
-const KEY = 'bentuk-best-v2';
-
-export function loadBest() {
+export function loadHighScore() {
   try {
-    const v = Number(window.localStorage.getItem(KEY));
-    return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+    const v = window.localStorage.getItem(KEY);
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   } catch {
     return 0;
   }
 }
 
-export function saveBest(score) {
+export function saveHighScore(score) {
   try {
-    const prev = loadBest();
-    if (score > prev) {
+    const best = loadHighScore();
+    if (score > best) {
       window.localStorage.setItem(KEY, String(Math.floor(score)));
       return true;
     }
