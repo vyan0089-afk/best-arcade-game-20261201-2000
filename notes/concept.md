@@ -1,64 +1,73 @@
-# Konsep — BENTUK! v2 (Arcade, 2 Des 2026)
+# Konsep — WARNA! v3 (2 Des 2026, ~23:56 WIB)
 
-## Inti (TETAP dari v1 — perintah Al: lipatgandakan interaktivitas & daya tarik, bukan ganti game)
+Bounty: best-arcade-game-20261201-2000. Build FRESH dari nol (bukan edit v2).
+Deadline entry 3 Des 03:00 WIB. Target selesai ~01:00 WIB.
 
-Pemain mengubah bentuk (batu/gunting/kertas) untuk mengalahkan musuh yang
-berlawanan jenis, tapi bentuk yang salah saat bersentuhan justru membunuhmu.
-BATU menghancurkan GUNTING, GUNTING memotong KERTAS, KERTAS membungkus BATU.
-Bentuk sama = mental. Tes keunikan v1 sudah lulus (mekanik morph RPS sebagai
-pusat, bukan tempelan; keputusan tiap detik: bentuk apa, kapan morph, kapan
-dash, kejar emas atau aman).
+## 5 konsep (1 kalimat masing-masing)
 
-## 5 konsep tambahan v2 (1 kalimat: aksi — tujuan — twist) — dipilih 1 paket
+1. Pemain memutar lentera untuk menarik ngengat ke api, tapi api membakar
+   lentera bila terlalu dekat. — DITOLAK: terlalu mirip tetangga ronde 3
+   "EMBERMOTH — orbit the lantern, dive for pollen, never touch the flame".
+2. Pemain adalah magnet yang menarik bintang jatuh ke keranjang, tapi bintang
+   berat menarik pemain ikut jatuh. — DITOLAK: klise kumpul-sambil-menghindar.
+3. Pemain memantulkan bola cahaya antar cermin untuk menyalakan lentera, tapi
+   setiap pantulan mempercepat bola. — DITOLAK: aturan tidak terbaca dalam
+   satu screenshot; kontrol pantul sulit dijelaskan 10 detik.
+4. Pemain menukar gravitasi untuk menjatuhkan buah ke keranjang musuh, tapi
+   buah yang jatuh ke tanah jadi musuh. — DITOLAK: membingungkan, dua aturan
+   sekaligus, tidak terbaca sekilas.
+5. **Pemain adalah orb yang berganti warna (merah/biru/kuning); sentuh musuh
+   yang warnanya SAMA untuk memakannya, sentuh warna BERBEDA dan kamu mati
+   — DIPILIH.**
 
-1. **Musik + Orkestra Aksi** — Musik latar chiptune yang temponya naik
-   tiap gelombang + SFX kaya, tapi musik yang sama jadi metronom bahaya:
-   ketukan menandai kapan raja berubah bentuk.
-2. **Kartu Peningkatan** — Tiap gelombang bersih, pilih 1 dari 3 kartu
-   upgrade (nyawa, cooldown, kecepatan, combo), tapi pilihanmu mengunci
-   gaya main sampai akhir.
-3. **Power-up Arena** — Power-up jatuh dari musuh yang dibunuh (perisai,
-   magnet, slow-mo, hati), tapi mengambilnya berarti masuk ke kerumunan.
-4. **Zona Bonus** — Cincin bonus muncul tiap gelombang ke-3: bunuhan di
-   dalamnya bernilai ganda, tapi cincinnya menyusut dan musuh berkumpul
-   di sana.
-5. **Bestiary Musuh** — 5 perilaku musuh baru (penembak, pembelah,
-   penghindar, pemantul, emas) + raja yang memanggil anak buah, tapi tiap
-   jenis menuntut bentuk dan posisi yang berbeda.
+## Konsep terpilih: "WARNA! — Arena Samakan Warna"
 
-**Dipilih: SEMUA kecuali inti paket 4 berdiri sendiri** — v2 = paket 1
-(musik latar + SFX kaya) + paket 2 (kartu peningkatan antar gelombang) +
-paket 3 (power-up) + paket 5 (bestiary + raja lebih berkesan) + Zona Bonus
-(paket 4) sebagai momen risiko-hadiah tiap gelombang ke-3. Bukan satu
-tambahan, tapi lapisan di SEMUA sumbu: suara, kontrol, keputusan,
-variasi, umpan balik.
+Pemain mengendalikan orb yang bisa berganti warna (tombol 1-2-3 / J-K-L /
+klik tombol warna / ketuk). Musuh adalah cakram warna yang bergerak dalam
+formasi terbaca (garis, cincin, spiral, zigzag, ular). Sentuh musuh yang
+warnanya sama denganmu → dimakan (+poin, rantai kombo naik). Sentuh warna
+beda → mati, dengan alasan eksplisit ("MERAH menabrak BIRU!"). Lewati
+tipis musuh warna beda → NEKAT (graze) menaikkan pengali risiko. Musuh
+emas = liar (warna apa pun boleh, 500 poin). Bos tiap gelombang ke-5 =
+cakram raksasa yang berganti warna — hanya bisa dilukai saat warnamu sama.
 
-## Coret klise
+## Tes keunikan (harus lulus semua)
 
-- Bukan "tambah musuh lebih banyak saja" (kuantitas tanpa perilaku baru).
-- Bukan "skin baru" (ganti palet tanpa mekanik).
-- Bukan mode kedua (mis. mode cerita) yang memecah fokus arcade.
+- Satu kalimat deskripsi tidak bisa dipakai untuk 10 game lain: "makan
+  musuh dengan menyamakan warna tubuhmu" — bukan tembak, bukan hindar,
+  bukan morph bentuk. [LULUS]
+- Satu mekanik tidak umum sebagai pusat: samakan-warna-untuk-makan.
+  [LULUS]
+- Keputusan menarik tiap beberapa detik: warna apa sekarang? kejar
+  mangsa sewarna atau graze musuh beda warna demi pengali? ambil musuh
+  emas yang berisiko? [LULUS]
+- Identitas visual spesifik: latar indigo gelap, tiga warna datar tebal
+  (merah/biru/kuning) + bentuk (▲/●/■) sebagai kanal kedua agar tidak
+  bergantung warna saja; pemain = orb bercincin putih + mahkota kecil;
+  ancaman terdekat berdenyut dengan garis merah. [LULUS]
+- Nama, dunia, teks punya suara sendiri: "WARNA!", "NEKAT", "LIAR",
+  "BOS WARNA". [LULUS]
 
-## Tes keunikan v2 (harus lulus semua)
+## Klise yang dihindari
 
-- [x] Deskripsi v2 tidak bisa dipakai untuk 10 game lain: morph RPS +
-      kartu upgrade + zona bonus + musik yang naik tempo.
-- [x] Mekanik pusat tetap morph RPS; tambahan memperdalam, bukan mengganti.
-- [x] Keputusan menarik tiap beberapa detik: bentuk, morph, dash, ambil
-      power-up atau tidak, kartu upgrade apa, masuk zona bonus atau tidak.
-- [x] Identitas visual spesifik: palet krem kertas/tinta/merah/teal/amber,
-      glyph RPS vektor besar, pemain BERBEDA JELAS dari musuh kertas
-      (outline tebal + wajah + lencana bintang + ukuran lebih besar),
-      tema arena berganti tiap 3 gelombang.
-- [x] Suara sendiri: judul, nama musuh, alasan kematian berbahasa
-      Indonesia; musik chiptune prosedural.
+- Bukan pesawat/kapal menembak gelombang di latar neon gelap.
+- Bukan kumpul-sambil-menghindar di arena kosong (di sini sentuhan adalah
+  SERANGAN, bukan yang dihindari — yang dihindari hanya warna yang salah).
+- Bukan palet ungu/cyan-neon sebagai satu-satunya gaya (palet: indigo
+  + merah/biru/kuning datar).
+- Bukan judul generik ("Neon Rush", "Space Harvest").
 
-## Perbaikan batas jujur v1 (WAJIB di v2)
+## Kenapa konsep ini mengalahkan v2 (analisa jujur)
 
-1. Musik latar ADA (v1: hanya SFX) — loop chiptune WebAudio, tempo naik
-   per gelombang, M untuk mute semua audio.
-2. Auto-pause saat tab berpindah (v1: tidak ada) — visibilitychange +
-   blur → jeda otomatis + spanduk "JEDA OTOMATIS".
-3. Pemain vs musuh KERTAS langsung beda (v1: mirip sekilas) — pemain:
-   outline hitam tebal + wajah + lencana bintang + 20% lebih besar;
-   musuh kertas: cakram krem polos, outline tipis, tanpa wajah.
+[FAKTA] Kriteria 1 juri diputuskan dari screenshot: v2 butuh layar judul
+untuk menjelaskan siklus batu-gunting-kertas (BATU > GUNTING > KERTAS >
+BATU). Warna-sama-makan terbaca dari SATU frame aksi: pemain biru,
+musuh biru dimakan, musuh merah adalah ancaman — tanpa membaca aturan.
+[ASUMSI] Itu keunggulan yang menentukan di perbandingan berpasangan
+(margin 1 vs 5): juri langsung paham tanpa usaha.
+[FAKTA] v2 ronde 3: #584, 526860 (52,7%). [TIDAK TAHU] skor/win-rate
+cutoff #200 dan #50 — tidak terlihat (blind).
+[ASUMSI] Kenaikan v1→v2 (+2,9 poin) datang dari sistem yang kebanyakan
+tidak terlihat di screenshot statis. v3 menaruh SEMUA sistem di layar:
+pengali NEKAT, formasi bernama, bos dengan bar HP + warna aktif, kartu
+peningkatan — semua terbaca di screenshot.

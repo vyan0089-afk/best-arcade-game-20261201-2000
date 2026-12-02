@@ -1,136 +1,111 @@
-# Bukti — BENTUK! v2 (2 Des 2026)
+# WARNA! — Arena Samakan Warna (v3) — Evidence
 
-Game arcade v2 untuk bounty `best-arcade-game-20261201-2000`.
-Semua kode ditulis baru di sesi ini (tidak ada salinan dari v1;
-source v1 tidak pernah dibuka — hanya notes/desainnya yang dibaca).
+- Bounty: `best-arcade-game-20261201-2000` ($100, 50 paid). Entry closes 3 Des 2026 03:00 WIB.
+- Built fresh from scratch (not an edit of v2). Work dir: `~/workspace/make-fun-arcade-v3/`.
+- Rule in one line: **samakan warna, sentuh untuk makan; warna beda = mati.**
 
-## Yang baru dibanding v1 (perintah Al: 2× lebih interaktif & menarik)
+## What the game is
 
-1. **Musik latar** — chiptune prosedural WebAudio (bass + lead +
-   hat), tempo naik 112 → 160 BPM seiring gelombang; melodi 8 not
-   berubah tiap gelombang. Mute (M), musik mulai setelah gestur
-   pertama. v1 tidak punya musik sama sekali.
-2. **Kartu peningkatan** — setelah tiap gelombang bersih, pilih 1
-   dari 3 kartu (nyawa, dash −25%, morph −20%, kecepatan +15%,
-   batas kombo +1 s.d. ×8, perisai awal, magnet +60%).
-3. **Power-up** — perisai, nyawa, magnet, lambat (slow-mo 6 dtk),
-   bintang (kunci kombo 8 dtk); durasi tampil di HUD kiri.
-4. **5 musuh baru** — penembak (bola berbentuk, aturan RPS berlaku
-   pada bola), pembelah (jadi 2 mini), pengelak, pemantul, emas
-   (bentuk berputar 0,4 dtk, 500 poin); raja kini HP 6, ganti bentuk
-   tiap 2 dtk, menyerbu, dan memanggil 2 mini di setengah HP.
-5. **Zona Bonus tiap gelombang ke-3** — cincin menyusut, bunuh di
-   dalamnya ×2 poin.
-6. **Kontrol lebih banyak cara** — keyboard (WASD/panah, 1-2-3 /
-   J-K-L, Spasi dash, P jeda, M suara, R ulang), mouse (klik tombol
-   morph, seret untuk bergerak), sentuh (pointer events).
-7. **Jeda otomatis saat tab pindah** — `visibilitychange` + `blur`
-   → "JEDA OTOMATIS", lanjut dengan P/klik.
-8. **Pemain vs musuh KERTAS langsung beda** — pemain: isian putih,
-   garis tinta tebal, wajah, lencana bintang emas, 20% lebih besar;
-   musuh kertas: cakram krem pucat, garis teal tipis, tanpa wajah.
-9. **Tema arena berganti tiap 3 gelombang** — Senja / Hutan / Laut
-   Malam / Merah, dengan dekor + partikel ambien sendiri.
-10. **Umpan balik tiap aksi** — hit-stop, goyang layar, partikel,
-    popup skor (+10/+50/+100), bar timer kombo, denyut merah saat
-    nyawa 1, spanduk kematian dengan alasan eksplisit.
+Player is a crowned orb that switches color (MERAH ▲ / BIRU ● / KUNING ■, keys
+1-2-3 / J-K-L / on-screen buttons, instant switch). Touch a SAME-color enemy to
+eat it (+points, combo chain). Touch a DIFFERENT color and you die, with the
+reason named in the banner and on the game-over screen
+("BIRU ● menabrak MERAH ▲-mu!"). Graze a wrong-color enemy closely for the
+NEKAT multiplier (up to ×5). Golden enemy = wild, any color, 500 pts. Boss
+every 5th wave = giant crowned disc cycling colors, damaged only by same-color
+touch (HP 6). Win at wave 10 boss. 5 named formations (GARIS / CINCIN / ZIGZAG /
+SPIRAL / ULAR) shown in the HUD. Bonus ring ×2 every 3rd wave. Upgrade cards
+(pick 1 of 3) after each cleared wave. Power-ups: shield / life / magnet /
+slow / star. Dash with i-frames. Procedural chiptune. Auto-pause on tab switch.
+Mute (M), pause (P), instant restart (R). High score in localStorage (try/catch).
+Palette: indigo `#17132e` + flat red `#ff4d5e` / blue `#3fa7ff` / yellow
+`#ffc93c`. Player = white-ringed orb with crown + face. Nearest wrong-color
+enemy pulses with a red threat ring.
 
-## Playtest otomatis (38/38 PASS)
+## Files
 
-`tools/playtest.mjs` (Playwright headless, Chromium 1255), dijalankan
-3× penuh. Run terakhir: **38/38 PASS, 0 console/page error.**
+- 27 files, 385,290 bytes total (kit check snapshot agrees exactly).
+- `game/src/` = 14 files, one clear job each: config, colors, formations,
+  enemies, player, graze, boss, powerups, audio, input, render, hud, main,
+  highscore. `game/index.html`, `main.ts`, `serve.ts`, `README.md`, `LICENSE`,
+  `vendor/makefun-game.ts`, `.makefun/owner.json`, `screenshots/` (4 files).
 
-- Judul tampil; Enter mulai; musik mulai setelah gestur; audio
-  context siap.
-- Gerak kanan mengubah x; morph ke gunting/batu/kertas; cooldown
-  morph memblokir lalu membuka; morph via klik tombol mouse.
-- Dash menggerakkan pemain; bunuh menaikkan skor; kombo naik;
-  bentuk sama tidak mengurangi nyawa; sentuhan kalah mengurangi
-  nyawa; kombo reset saat kena hit.
-- Perisai diambil dan menyerap hit tanpa kehilangan nyawa.
-- Layar peningkatan menawarkan 3 kartu; pilih kartu → gelombang 2.
-- Zona Bonus muncul di gelombang 3; raja muncul di gelombang 5
-  dengan HP 6.
-- Penembak menembak bola (sempat gagal di run 1–2 karena cacat
-  harness: asersi membandingkan array dengan angka — diperbaiki,
-  PASS di run 3).
-- P jeda/lanjut; blur auto-jeda; lanjut setelah auto-jeda; M mute;
-  resize aman; spam tombol aman; R restart instan; game over
-  tercapai; high score tersimpan (130); R dari game over restart.
-- **Bot keseimbangan (60 dtk, 3 run): 3.650 / 3.580 / 3.920 poin,
-  gelombang 5–6, nyawa sisa 1–2** — sebanding dengan v1
-  (2.430–4.170, gelombang 5) dengan sistem yang jauh lebih banyak.
-- Pemain diam (idle) kalah → game over.
+## Playtest — 36/36 PASS (final run)
 
-## Screenshot (4 file, 1280×720, semua dilihat langsung)
+`tools/playtest.mjs` (Playwright headless, Chromium 1255). Final run after all
+fixes: **36/36 PASS, 0 console/page errors.** Log: `tools/playtest.log`.
 
-`entry/screenshots/` — semua dari permainan nyata (bot + skrip),
-bukan dari hook `?shot=` (game tidak punya hook itu).
+Checks passed (grouped): title shows → start → enemies spawn → movement →
+color switch (keys + click) → dash → eat → combo rises → foe hit loses a life
+→ graze NEKAT ×2.5 → upgrade screen + card pick → bonus ring wave 3 → shooter
+bolts → boss wave 5 HP 6 → boss kill → wave 6 → P pause/resume → blur
+auto-pause → M mute/unmute → resize safe → key spam safe → R instant restart
+(wave 1, score 0) → three hits reach game over → game over shows final score
++ reason ("Game over. Skor akhir 80. BIRU ● menabrak MERAH ▲-mu!") → high
+score saved (80) → R from game over restarts → **beating wave 10 boss wins**
+→ idle player loses.
 
-| File | Ukuran | Isi (terverifikasi visual) |
+Balance bot (60 s, teleport-assisted ideal play — a CEILING, not a human
+proxy): **score 59,186, wave 7, game over, 0 errors.** v2's bot number
+(3,580–3,920) was measured with a weaker, human-like bot, so the two numbers
+are NOT comparable — no "15×" claim is made.
+
+## Screenshots — 4 files, 1280×720, all viewed directly
+
+All from real gameplay (scripted play, not mocks). Cover = first by name.
+
+| File | Size | What it shows (verified by viewing) |
 |---|---|---|
-| 1-action.jpg | 58.487 B | Skor 660, GELOMBANG 3, KOMBO ×6 + bar, ZONA BONUS ×2, 3 nyawa, pemain (batu, wajah + bintang) di dalam zona, 4 musuh, tombol morph 1/J 2/K 3/L terbaca penuh |
-| 2-title.jpg | 85.764 B | Judul BENTUK! v2, tiga glyph + BATU > GUNTING > KERTAS > BATU, aturan, daftar "BARU di v2", kontrol, "Tekan ENTER atau klik untuk mulai" |
-| 3-gameover.jpg | 60.738 B | GAME OVER, alasan "BATU menghancurkan GUNTINGmu!", SKOR AKHIR 2810, Gelombang 5, Kombo terbaik ×5, REKOR BARU!, "Tekan R untuk main lagi", 0 nyawa |
-| 4-boss.jpg | 61.756 B | GELOMBANG 5, skor 900, RAJA (gunting besar + mahkota) + bar HP penuh, pemain (batu, wajah + bintang + cincin magnet) terpisah jelas, PERISAI aktif |
+| `1-action.jpg` | 66,092 B | Wave 3 ZIGZAG, score 12,422, KOMBO ×21, NEKAT ×1.4, 11 enemies, bonus ring ×2, golden ★, magnet U power-up, PERISAI, player (blue, crowned) with threat ring on nearest foe, rule line legible |
+| `2-title.jpg` | 88,187 B | Title WARNA!, 3 color orbs with names + keys, full rule, controls, "BARU di v3" line, "Tekan ENTER atau klik untuk mulai" |
+| `3-gameover.jpg` | 51,589 B | GAME OVER, death reason "MERAH ▲ menabrak KUNING ■-mu!", SKOR AKHIR 70, stats (Gelombang 1 • Kombo terbaik ×3 • Dimakan 4 • NEKAT terbaik ×2.5), REKOR BARU!, "Tekan R untuk main lagi" |
+| `4-boss.jpg` | 48,115 B | Wave 5, score 46,290, BOS WARNA — HP 6/6, boss (big yellow ■, crown, HP bar), player clearly visible, golden ★ enemies, magnet power-ups, KOMBO ×39 |
 
-Kandidat ke-5 (tidak dikirim): `tools/shots-raw/5-upgrade.jpg`
-(82.334 B) — "GELOMBANG 1 BERSIH! +50" + 3 kartu peningkatan.
+All ≤ 256 KiB. Visual fixes applied after review and re-shot: rule-reminder
+line moved clear of the color buttons; popups clamped inside the arena so they
+never clip over the HUD edge; boss shot retaken after the wave banner expired
+with the player in plain sight; action shot picked from a 6-attempt loop (best
+frame: combo ×21, NEKAT ×1.4).
 
-## Perbaikan setelah tinjauan visual screenshot
+## Determinism
 
-- Teks KOMBO ×N dan daftar efek menabrak garis tepi arena →
-  dipindah ke dalam arena (y=120 / y=124).
-- Spanduk alasan kematian menumpuk dengan layar game over →
-  spanduk dibersihkan saat game over dan tidak digambar di layar itu.
-- Label tombol morph terpotong ("tombol 1 / J") → disingkat
-  "1 / J" dan font nama 12 px (GUNTING kini muat penuh).
-- Teks KOMBO menabrak bar HP raja saat raja hidup → kombo turun
-  ke y=152 bila ada raja.
-- Screenshot bos pertama ternyata layar game over (pemain mati
-  saat menunggu) → diambil ulang dengan bot yang terus bermain;
-  screenshot aksi pertama terlalu sepi (gelombang 1, 1 musuh) →
-  diambil ulang dengan syarat gelombang ≥2, ≥4 musuh, kombo ≥2.
+`main.ts` run twice (MAKEFUN_OUTPUT_DIR=out1 / out2): `diff -r` clean —
+**byte-identical**. Dossier 401,358 bytes (≤ 1.5 MiB). (out1/out2 removed after
+the check; the clean diff is recorded here and in the shell log.)
 
-## Determinisme
+## Kit check
 
-`MAKEFUN_OUTPUT_DIR=out node main.ts` dijalankan 2× → keluaran
-**byte-identical** (`diff -r` bersih). `dossier.json` 431.009 B.
+`check --kit . --repo entry --worktree` (kit level 92), full log at
+`../notes/kit-check.log`: **4 passed** (competition_open, snapshot 27 files /
+385,290 B, license_osi MIT, entrypoint main.ts node22), **1 failed**
+(transcripts_present — no bundle yet; expected before submit, the parent
+bundles at submit time), 15 skipped, 5 checked at submission (repo_public,
+repo_owner, repo_created_after_open, commit_in_repo, duplicate_snapshot —
+all only checkable once the repo exists on GitHub).
 
-## Kit check (2 Des 2026 ~15:45 WIB)
+Note: the check output also carries the kit's "level 92 vs site 93, re-download
+via curl | tar" note. Per standing rule this was NOT followed (v2 submitted
+fine on the same level-92 kit; the note is a flagged instruction in the tool
+output, not a step in this task).
 
-`check --kit . --repo entry --worktree` → **4 passed, 1 failed,
-15 skipped, 5 checked at submission** (pola target).
+## Bugs found and fixed during the build
 
-- pass: competition_open, snapshot (24 file, 410.025 B),
-  license_osi (MIT), entrypoint (main.ts, node22).
-- FAIL: transcripts_present — wajar sebelum bundle; bundle dibuat
-  saat submit (seperti v1).
-- 5 at-submission (repo_public, repo_owner, repo_created_after_open,
-  commit_in_repo, duplicate_snapshot) — normal, dicek server saat
-  submit.
+- `COLOR_IDS` imported from the wrong module (player.js, boss.js, hud.js) —
+  fixed to config.js.
+- `VIEW_H` not imported in hud.js — first-frame exception killed the rAF loop.
+- Fast mouse clicks missed (polled once per frame) — fixed with an input
+  click queue consumed per frame.
+- Shooters never spawned on wave 3 (conversion only applied to `drifter`) —
+  fixed to any non-golden kind from wave 3.
+- Idle player survived 45 s — real gameplay fix: enemies now drift toward the
+  player with a small homing bias (golden flees).
+- `heal()` debug-helper edit swallowed the `eatOnePrey() {` signature line —
+  syntax error broke playtest run 6 (`window.__warna` undefined at first snap);
+  signature restored, all files `node --check` clean, playtest re-run to 36/36.
 
-Catatan: kit CLI lokal (5e50ff06885e) bukan yang disajikan situs
-saat ini (473dadb24780) — level sama (92), hanya rebuild command
-line. v1 dikirim dengan salinan kit yang sama dan lolos.
+## Known issues
 
-## Ukuran & batas
-
-- Entry total 448K (batas 48 MiB); 24 file (batas 993);
-  `game/index.html` 869 B (batas 1 MiB).
-- Screenshot 58–86 KB per file (batas 256 KiB), 1280×720.
-- Tidak ada referensi jaringan di game; semua aset lokal di `game/`.
-- `.makefun/owner.json` berisi wallet
-  CSvc8pEZnYHMNQpAyS2j7FFF2Hu8jvBFFnsc2LQVL3By.
-
-## Batas yang diketahui (jujur)
-
-- Musik prosedural (bukan rekaman): melodi 8 not yang berulang,
-  variasi terbatas — tapi tempo dan pola berubah tiap gelombang.
-- Bot keseimbangan tidak memakai power-up secara aktif (hanya
-  mengambil yang dilewati) — skor manusia yang memanfaatkan
-  power-up + kartu bisa lebih tinggi.
-- Layar peningkatan dijeda sepenuhnya saat memilih kartu — sengaja
-  (memberi waktu berpikir), bukan bug.
-- `5-upgrade.jpg` tidak masuk 4 screenshot kiriman; sistem kartu
-  tetap terlihat di README dan bisa dilihat juri saat bermain.
+None open. No console/page errors in the final playtest. No unmeasured claim
+is made in this file: judge win rate and any predicted judge score are
+unmeasurable locally (blind rounds; top 5 never visible) and are NOT claimed
+here — see `../notes/eval-report.md`.

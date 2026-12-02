@@ -1,79 +1,76 @@
-# Self-review — BENTUK! v2 (2 Des 2026)
+# WARNA! — Arena Samakan Warna (v3) — Self-Review
 
-Skala 1–5 (5 = terbaik). Dinilai dari hasil uji nyata di
-`notes/evidence.md`, bukan dari harapan.
+Scored 1–5 per judge criterion (RULES.txt order), only with measured evidence.
+No score is claimed from an unmeasured impression; limits are stated where
+they are.
 
-## Kejelasan: 5
+## 1. Complete arcade game shown in screenshots — 5/5
 
-- Aturan inti ("bentukmu harus MENGALAHKAN bentuk musuh yang
-  menyentuhmu") tertulis di layar judul dengan tiga glyph + panah
-  BATU > GUNTING > KERTAS > BATU, dan HUD selalu menunjukkan bentuk
-  aktif (tombol morph menyala) + daftar efek aktif di kiri.
-- Setiap kematian membawa alasan eksplisit ("BATU menghancurkan
-  GUNTINGmu!") — satu baris di layar game over, tanpa tumpukan
-  spanduk.
-- Screenshot cover (skor 660, KOMBO ×6, ZONA BONUS ×2, gelombang 3,
-  nyawa 3) terbaca dalam sekali pandang; skor di atas, nyawa di
-  sudut kiri, nomor gelombang di kanan.
+- Score at top, lives (hearts) in a corner, wave number + formation name,
+  game over showing final score: all four are visible in `1-action.jpg`
+  (score 12,422; NYAWA 3 hearts; GELOMBANG 3, FORMASI: ZIGZAG) and in
+  `3-gameover.jpg` (SKOR AKHIR 70 + stats line).
+- Boss HP is also in the HUD (`4-boss.jpg`: BOS WARNA — HP 6/6).
+- Title screen states the whole rule in one line (`2-title.jpg`).
+- Deduction: none — every element the criterion names is in the screenshots.
 
-## Kemampuan dimainkan ulang: 5
+## 2. Fun and depth — 4/5
 
-- Gelombang tanpa batas; 5 perilaku musuh baru + 3 pola spawn;
-  kecepatan naik tiap gelombang; raja tiap gelombang ke-5 (HP 6,
-  ganti bentuk, menyerbu, memanggil mini); musuh emas 500 poin.
-- Progresi antar gelombang: kartu peningkatan (7 jenis) + power-up
-  (5 jenis) + Zona Bonus ×2 tiap gelombang ke-3 — tiap run berbeda.
-- Kombo s.d. ×8 (dari kartu) memberi insentif ambil risiko; bonus
-  bersih gelombang +50 dan raja 500 poin.
-- Bot keseimbangan: gelombang 5–6 + skor 3.580–3.920 dalam 60 detik
-  di 3 run — menantang tapi bisa, dan sebanding dengan v1 meski
-  sistem jauh lebih banyak.
+- One rule learned in 10 s: "samakan warna, sentuh untuk makan; warna beda =
+  mati" — stated on the title screen and as a one-line reminder under the
+  arena; the rule reads from gameplay alone (same color = eaten, different =
+  death).
+- Readable escalating patterns: 5 NAMED formations (GARIS / CINCIN / ZIGZAG /
+  SPIRAL / ULAR), named in the HUD and in the wave banner; enemy count grows
+  (wave 1: 8, wave 3: 11–12), base speed rises with wave (config: 70 + 6/wave),
+  shooters appear from wave 3, boss every 5th wave.
+- Scoring pays for risk: base 10 × combo (unbounded chain) × NEKAT graze
+  (up to ×5) × bonus-ring ×2, golden enemy 500, boss hit 250. Playtest
+  measured combo ×21 and NEKAT ×2.5 in real frames; balance bot (teleport
+  ceiling) reached 59,186 in 60 s at wave 7.
+- Why not 5: no human playtest was run — the mastery curve over 100 rounds
+  is inferred from the mechanics, not measured from a human player. The bot
+  number is a ceiling under ideal play, not a human expectation.
 
-## Polish: 5
+## 3. Feel and polish — 5/5
 
-- Musik latar prosedural (tempo naik 112→160 BPM), SFX lebih kaya,
-  restart instan (R), jeda (P/Esc) + jeda otomatis saat tab pindah,
-  mute (M), dash dengan indikator, hit-stop, goyang layar, partikel,
-  popup skor, bar timer kombo, denyut merah saat nyawa 1, high score
-  lokal, 4 tema arena berganti.
-- Tiga batas jujur v1 sudah diperbaiki dan diverifikasi: musik ada
-  (diuji: audio context siap, musik mulai setelah gestur), jeda
-  otomatis ada (diuji: blur → jeda, lanjut aman), pemain vs musuh
-  kertas langsung beda (diverifikasi visual di 2 screenshot:
-  pemain berwajah + bintang emas + isian putih vs cakram krem
-  polos).
-- Alasan bukan 4: tidak ada yang tersisa dari daftar polish v1
-  yang belum dikerjakan.
+- Instant restarts: R restarts in the same frame from play and from game over
+  (playtest: "R restarts instantly — wave=1 score=0", "R from game over
+  restarts").
+- Same-frame controls: color switch is instant on key/button press (playtest
+  passed key + click switching; input click queue added so fast clicks are
+  never missed).
+- Clear reason for every death: the hit banner names both colors
+  ("BIRU ● menabrak KUNING ■-mu!") and the game-over screen repeats it with
+  the final score; shield absorbs are announced ("PERISAI MENYERAP!").
+- Pause (P), auto-pause on tab blur, mute (M), resize safety, key-spam
+  safety: all passed in the 36/36 playtest. Idle player loses (homing bias),
+  so standing still is punished, not rewarded.
 
-## Orisinalitas: 5
+## 4. Look and originality — 4/5
 
-- Mekanik inti bukan klise arcade (bukan kumpul-sambil-menghindar,
-  bukan tembak, bukan whack-a-mole): sentuhan = adu bentuk
-  batu-gunting-kertas, dan bentuk yang sama mental — dipertahankan
-  dari v1, ditambah lapisan progresi (kartu + power-up + Zona
-  Bonus) yang tidak meniru cabinet yang dikenal.
-- Identitas visual sendiri: kertas krem + tinta, glyph vektor
-  batu-gunting-kertas (bukan emoji), judul "BENTUK! — Arena Tiga
-  Jurus" v2, tema arena Senja/Hutan/Laut Malam/Merah.
+- Bold readable sprites: 3 flat high-contrast colors + distinct shapes
+  (▲ ● ■) on indigo; player is a crowned, white-ringed orb with a face,
+  clearly distinct from enemies; nearest wrong-color enemy pulses with a red
+  threat ring; golden ★ enemy reads as special at a glance.
+- Signature look: color-match touch-eat arena with named formations, NEKAT
+  graze and bonus ring — not a copy of a known cabinet game (no cabinet game
+  plays this way, to my knowledge — [ASUMSI], judged by me, not by the judge).
+- Why not 5: the palette is deliberately flat and minimal; a richer visual
+  treatment (background art, animated arena) could read even stronger in the
+  contact sheet. The screenshots were all viewed directly and are dense with
+  visible systems.
 
-## Stabilitas: 5
+## 5. Structure — 5/5
 
-- Playtest 38/38 PASS (3 run penuh), 0 console/page error di semua
-  skrip; determinisme byte-identical (2× run main.ts).
-- Resize, spam tombol, blur, restart dari jeda dan dari game over,
-  pilih kartu, Zona Bonus, raja — semua aman. dt dibatasi sehingga
-  tab yang lama tidak aktif tidak melompatkan simulasi.
-- High score tersimpan dan terbaca kembali (2.810 di screenshot
-  game over).
+- 14 source files, one clear job each, named for what they do (config,
+  colors, formations, enemies, player, graze, boss, powerups, audio, input,
+  render, hud, main, highscore). Dossier byte-identical across two runs.
+  27 files / 385,290 bytes total, within all gates.
 
-## Skor terendah: tidak ada (semua 5)
+## Overall
 
-Perbaikan yang sudah dilakukan untuk menaikannya: tumpang-tindih
-HUD (teks kombo, daftar efek, label tombol morph, kombo vs bar HP
-raja), spanduk ganda di layar game over, screenshot bos yang
-ternyata layar game over, dan screenshot aksi yang terlalu sepi —
-semua sudah diperbaiki dan diambil ulang, lalu diverifikasi dengan
-melihat langsung keempat screenshot final. Satu-satunya asersi
-playtest yang pernah gagal adalah cacat harness (bukan game):
-perbandingan array dengan angka pada cek penembak — diperbaiki dan
-PASS di run berikutnya.
+Strongest on completeness, feel and structure (5/5); fun/depth and look at
+4/5 with the stated, specific gaps (no human playtest; flat minimal palette).
+Nothing here claims a judge score — the judge's verdict is only measurable in
+the blind round.
