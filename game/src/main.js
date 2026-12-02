@@ -1,422 +1,703 @@
-// BENTUK! — loop game, state machine, tabrakan, gelombang, skor.
-// Satu tugas: menjalankan permainan dari judul sampai game over.
-import { ARENA, BEATS, BEATEN_BY, FORM_COLOR, FORM_ID, PALETTE, TUNING, VIEW } from './config.js';
+// BENTUK! v2 — bootstrap, state machine, loop, collisions, waves, scoring.
+// States: title -> playing -> upgrade -> playing ... -> paused <-> playing,
+// playing -> gameover. One RPS rule everywhere: your shape must BEAT the
+// shape that touches you. Same shape bounces; losing shape costs a life
+// (or a shield) and names the killer out loud.
+
+import { VIEW_W, VIEW_H, ARENA, ROCK, SCISSORS, PAPER, SHAPE_NAMES, beats, LOSES_TO, themeForWave, TUNE, waveEnemyCount, waveSpeed } from './config.js';
+import { AudioEngine } from './audio.js';
 import { Input } from './input.js';
-import { SoundBank } from './audio.js';
 import { Player } from './player.js';
-import { Enemy, buildWaveQueue, spawnFromQueue } from './enemies.js';
+import { makeEnemy, updateEnemy, waveComposition, TYPES } from './enemies.js';
+import { makePowerup, randomPowerup, updatePowerup, POWERUPS } from './powerups.js';
+import { rollUpgrades, freshUpgrades } from './upgrades.js';
 import { loadBest, saveBest } from './highscore.js';
-import {
-  drawBackground, drawBanner, drawEnemy, drawGameOver, drawHud,
-  drawParticles, drawPaused, drawPlayer, drawPopups, drawTitle,
-} from './render.js';
+import { render } from './render.js';
 
-// Alasan kematian: bentuk pemain yang kalah selalu dibunuh oleh bentuk
-// yang mengalahkannya (BATU oleh KERTAS, GUNTING oleh BATU, KERTAS oleh
-// GUNTING) — jadi alasan dihitung dari bentuk pemain saja.
-function deathReason(playerForm) {
-  if (playerForm === 'rock') return 'KERTAS membungkus BATUmu!';
-  if (playerForm === 'scissors') return 'BATU menghancurkan GUNTINGmu!';
-  return 'GUNTING memotong KERTASmu!';
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+function fitCanvas() {
+  const scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+  canvas.width = VIEW_W;
+  canvas.height = VIEW_H;
+  canvas.style.width = `${Math.floor(VIEW_W * scale)}px`;
+  canvas.style.height = `${Math.floor(VIEW_H * scale)}px`;
+}
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
+
+const audio = new AudioEngine();
+
+const game = {
+  state: 'title',
+  time: 0,
+  score: 0,
+  best: loadBest(),
+  newBest: false,
+  wave: 1,
+  combo: 0,
+  bestCombo: 0,
+  comboTimer: 0,
+  comboWindow: TUNE.comboWindow,
+  comboCap: TUNE.comboCapBase,
+  player: new Player(),
+  upgrades: freshUpgrades(),
+  enemies: [],
+  orbs: [],
+  powerups: [],
+  particles: [],
+  popups: [],
+  banner: null,
+  shake: 0,
+  hitStop: 0,
+  spawnQueue: [],
+  spawnTimer: 0,
+  goldenSpawned: false,
+  goldenTimer: 0,
+  waveTime: 0,
+  bonusZone: null,
+  upgradeChoices: [],
+  upgradeHover: -1,
+  deathReason: '',
+  autopaused: false,
+  muted: false,
+  waveClearPending: false,
+  debugHoldWave: false,
+  statusEl: document.getElementById('status'),
+};
+
+function announce(text) {
+  if (game.statusEl) game.statusEl.textContent = text;
 }
 
-export class Game {
-  constructor(canvas) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
-    this.input = new Input(canvas);
-    this.sounds = new SoundBank();
-    this.player = new Player();
-    this.state = 'title'; // title | playing | paused | gameover
-    this.score = 0;
-    this.best = loadBest();
-    this.lives = TUNING.startLives;
-    this.wave = 0;
-    this.enemies = [];
-    this.spawnQueue = [];
-    this.waveTime = 0;
-    this.chain = 0;
-    this.comboMult = 1;
-    this.particles = [];
-    this.popups = [];
-    this.trauma = 0;
-    this.banner = null; // { text, sub, color, until }
-    this.lastDeath = '';
-    this.time = 0;
-    this.goldenSpawnedThisWave = false;
-    this.raf = 0;
-    this.resize();
-    window.addEventListener('resize', () => this.resize());
-  }
+function showBanner(text, sub, dur = 1.6) {
+  game.banner = { text, sub: sub || '', t: dur, max: dur };
+}
 
-  resize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(320, Math.round(rect.width * dpr));
-    const h = Math.max(180, Math.round(rect.height * dpr));
-    if (this.canvas.width !== w || this.canvas.height !== h) {
-      this.canvas.width = w;
-      this.canvas.height = h;
-    }
-    this.scale = Math.min(this.canvas.width / VIEW.w, this.canvas.height / VIEW.h);
-    this.offsetX = (this.canvas.width - VIEW.w * this.scale) / 2;
-    this.offsetY = (this.canvas.height - VIEW.h * this.scale) / 2;
-  }
-
-  start() {
-    this.player.reset();
-    this.score = 0;
-    this.lives = TUNING.startLives;
-    this.chain = 0;
-    this.comboMult = 1;
-    this.enemies = [];
-    this.particles = [];
-    this.popups = [];
-    this.trauma = 0;
-    this.lastDeath = '';
-    this.startWave(1);
-    this.state = 'playing';
-  }
-
-  startWave(n) {
-    this.wave = n;
-    this.spawnQueue = buildWaveQueue(n, this.player);
-    this.waveTime = 0;
-    this.goldenSpawnedThisWave = false;
-    // Undian sekali per gelombang (bukan per frame): mulai gelombang 2,
-    // peluang 50% ada satu Koin Emas, muncul pada detik ke-6..10.
-    this.goldenThisWave = n >= 2 && Math.random() < 0.5;
-    this.goldenSpawnAt = 6 + Math.random() * 4;
-    this.showBanner(`GELOMBANG ${n}`, n % 5 === 0 ? 'RAJA DATANG — hati-hati, tipenya berganti!' : '', PALETTE.ink, 1.8);
-    if (n % 5 === 0) this.sounds.boss();
-  }
-
-  showBanner(text, sub, color, secs) {
-    this.banner = { text, sub, color, until: this.time + secs };
-  }
-
-  addPopup(x, y, text, color, big = false) {
-    this.popups.push({ x, y, text, color, big, life: 0.9, maxLife: 0.9 });
-  }
-
-  burst(x, y, color, count = 14) {
-    for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 60 + Math.random() * 180;
-      this.particles.push({
-        x, y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp,
-        rot: Math.random() * Math.PI,
-        size: 4 + Math.random() * 6,
-        color,
-        life: 0.5 + Math.random() * 0.3,
-        maxLife: 0.8,
-      });
-    }
-  }
-
-  killEnemy(e, byPlayer) {
-    e.dead = true;
-    const base = e.kind === 'boss' ? TUNING.bossScore : e.kind === 'golden' ? TUNING.goldenScore : TUNING.killScore;
-    const pts = base * this.comboMult;
-    this.score += pts;
-    this.addPopup(e.x, e.y - 18, `+${pts}`, e.kind === 'normal' ? PALETTE.ink : PALETTE.gold, e.kind !== 'normal');
-    this.burst(e.x, e.y, FORM_COLOR[e.form], e.kind === 'boss' ? 40 : 14);
-    if (e.kind === 'golden') this.sounds.golden();
-    else if (e.kind === 'boss') this.sounds.boss();
-    else this.sounds.kill();
-    if (byPlayer) {
-      this.chain += 1;
-      const mult = Math.min(TUNING.comboMax, 1 + Math.floor(this.chain / TUNING.comboStep));
-      if (mult > this.comboMult) {
-        this.comboMult = mult;
-        this.sounds.comboUp(mult);
-        this.addPopup(this.player.x, this.player.y - 34, `KOMBO x${mult}!`, '#D9432F', true);
-      }
-    }
-  }
-
-  hurtPlayer() {
-    if (this.player.invuln > 0 || this.state !== 'playing') return;
-    this.lives -= 1;
-    this.chain = 0;
-    this.comboMult = 1;
-    this.lastDeath = deathReason(this.player.form);
-    this.trauma = 1;
-    this.sounds.hurt();
-    this.burst(this.player.x, this.player.y, '#D9432F', 22);
-    this.player.invuln = TUNING.invulnAfterHit;
-    if (this.lives <= 0) {
-      this.gameOver();
-    } else {
-      this.showBanner(this.lastDeath, `Sisa nyawa: ${this.lives}`, '#D9432F', 1.4);
-    }
-  }
-
-  gameOver() {
-    this.state = 'gameover';
-    this.sounds.gameOver();
-    if (this.score > this.best) {
-      this.best = this.score;
-      saveBest(this.score);
-    }
-  }
-
-  update(dt) {
-    this.time += dt;
-    // Partikel + popup selalu jalan (juga di judul).
-    for (const pt of this.particles) {
-      pt.x += pt.vx * dt;
-      pt.y += pt.vy * dt;
-      pt.vx *= 0.96;
-      pt.vy *= 0.96;
-      pt.life -= dt;
-    }
-    this.particles = this.particles.filter((p) => p.life > 0);
-    for (const p of this.popups) {
-      p.y -= 34 * dt;
-      p.life -= dt;
-    }
-    this.popups = this.popups.filter((p) => p.life > 0);
-    this.trauma = Math.max(0, this.trauma - dt * 1.6);
-    // Saat jeda, hanya P/Esc (lanjut) yang ditangani di sini — agar tepi
-    // tekan terkonsumsi sekali dalam frame ini dan tidak langsung
-    // menjeda lagi (R dari jeda sudah ditangani listener global).
-    if (this.state === 'paused') {
-      if (this.input.wasPressed('KeyP') || this.input.wasPressed('Escape')) {
-        this.state = 'playing';
-      }
-      return;
-    }
-    if (this.state !== 'playing') return;
-
-    // Morph (keyboard).
-    const morphKeys = [
-      ['Digit1', 'KeyJ', 'rock'],
-      ['Digit2', 'KeyK', 'scissors'],
-      ['Digit3', 'KeyL', 'paper'],
-    ];
-    for (const [code, alt, form] of morphKeys) {
-      if (this.input.wasPressed(code) || this.input.wasPressed(alt)) {
-        if (this.player.morphTo(form, this.time)) this.sounds.morph();
-      }
-    }
-    // Morph (klik tombol di bilah bawah — geometri sama dengan render.js).
-    if (this.input.mouse.clicked) {
-      const { clickX, clickY } = this.input.mouse;
-      const forms = ['rock', 'scissors', 'paper'];
-      for (let i = 0; i < 3; i++) {
-        const bx = 322 + i * 108;
-        if (clickX >= bx && clickX <= bx + 102 && clickY >= 486 && clickY <= 530) {
-          if (this.player.morphTo(forms[i], this.time)) this.sounds.morph();
-        }
-      }
-    }
-    // Dash.
-    if (this.input.wasPressed('Space') && this.player.tryDash()) {
-      this.burst(this.player.x, this.player.y, FORM_COLOR[this.player.form], 6);
-    }
-    // Pause / mute / restart.
-    if (this.input.wasPressed('KeyP')) {
-      this.state = 'paused';
-      return;
-    }
-    if (this.input.wasPressed('KeyM')) {
-      const m = this.sounds.toggleMute();
-      this.showBanner(m ? 'SUARA MATI' : 'SUARA NYALA', '', PALETTE.ink, 0.8);
-    }
-    if (this.input.wasPressed('KeyR')) {
-      this.start();
-      return;
-    }
-
-    this.player.update(dt, this.input);
-    this.waveTime += dt;
-
-    // Spawn dari antrean.
-    while (this.spawnQueue.length > 0 && this.spawnQueue[0].at <= this.waveTime) {
-      const entry = this.spawnQueue.shift();
-      this.enemies.push(spawnFromQueue(entry, this.player));
-    }
-    // Musuh emas: sekali per gelombang (undian sudah diputuskan di
-    // startWave), muncul pada detik yang sudah ditentukan.
-    if (!this.goldenSpawnedThisWave && this.goldenThisWave && this.waveTime >= this.goldenSpawnAt) {
-      this.goldenSpawnedThisWave = true;
-      const p = { x: ARENA.x + ARENA.w / 2, y: ARENA.y + 30 };
-      const g = new Enemy('rock', p.x, p.y, { kind: 'golden' });
-      this.enemies.push(g);
-      this.sounds.golden();
-      this.showBanner('KOIN EMAS!', '500 poin — tipenya berganti cepat!', PALETTE.gold, 1.4);
-    }
-
-    // Gerak musuh.
-    for (const e of this.enemies) e.update(dt, this.player, this.wave);
-
-    // Tabrakan pemain–musuh.
-    const pr = 20;
-    for (const e of this.enemies) {
-      if (e.dead) continue;
-      const d = Math.hypot(e.x - this.player.x, e.y - this.player.y);
-      if (d < e.radius + pr - 2) {
-        if (BEATS[this.player.form] === e.form) {
-          // Pemain mengalahkan musuh. Boss butuh 5 pukulan.
-          if (e.kind === 'boss') {
-            e.hp -= 1;
-            this.burst(e.x, e.y, FORM_COLOR[e.form], 10);
-            this.sounds.kill();
-            this.addPopup(e.x, e.y - 30, `RAJA -1  (sisa ${e.hp})`, '#D9432F', true);
-            // Dorong pemain menjauh sedikit.
-            const push = 26;
-            this.player.x += ((this.player.x - e.x) / (d || 1)) * push;
-            this.player.y += ((this.player.y - e.y) / (d || 1)) * push;
-            if (e.hp <= 0) this.killEnemy(e, true);
-          } else {
-            this.killEnemy(e, true);
-          }
-        } else if (this.player.form === e.form) {
-          // Bentuk sama: mental, tidak ada yang mati.
-          const push = 30;
-          const nx = (e.x - this.player.x) / (d || 1);
-          const ny = (e.y - this.player.y) / (d || 1);
-          e.x += nx * push;
-          e.y += ny * push;
-          this.player.x -= nx * 8;
-          this.player.y -= ny * 8;
-        } else {
-          // Musuh mengalahkan pemain — tapi hanya bila pemain tidak
-          // kebal. Saat kebal, musuh mental (tidak mati gratis) supaya
-          // sentuhan yang tertahan invuln tidak menghabiskan musuh.
-          if (this.player.invuln > 0) {
-            const push = 30;
-            const nx = (e.x - this.player.x) / (d || 1);
-            const ny = (e.y - this.player.y) / (d || 1);
-            e.x += nx * push;
-            e.y += ny * push;
-          } else {
-            e.dead = true;
-            this.burst(e.x, e.y, FORM_COLOR[e.form], 10);
-            this.hurtPlayer();
-          }
-        }
-      }
-    }
-    this.enemies = this.enemies.filter((e) => !e.dead);
-
-    // Gelombang selesai: antrean kosong + tidak ada musuh.
-    if (this.spawnQueue.length === 0 && this.enemies.length === 0 && this.state === 'playing') {
-      const bonus = TUNING.waveBonus * this.wave;
-      this.score += bonus;
-      this.sounds.waveClear();
-      this.showBanner(`GELOMBANG ${this.wave} SELESAI!`, `Bonus +${bonus}`, '#0E7C7B', 1.8);
-      this.startWave(this.wave + 1);
-    }
-  }
-
-  render() {
-    const ctx = this.ctx;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = PALETTE.paper;
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.setTransform(this.scale, 0, 0, this.scale, this.offsetX, this.offsetY);
-    // Goyang layar saat kena hit.
-    if (this.trauma > 0) {
-      const s = this.trauma * this.trauma * 10;
-      ctx.translate((Math.random() - 0.5) * s, (Math.random() - 0.5) * s);
-    }
-    drawBackground(ctx, this.time);
-    if (this.state === 'title') {
-      drawTitle(ctx, this.best);
-      return;
-    }
-    for (const e of this.enemies) drawEnemy(ctx, e);
-    // Pemain tidak digambar saat game over (sudah mati — bayangannya
-    // saja yang tertinggal akan membingungkan).
-    if (this.state !== 'gameover') drawPlayer(ctx, this.player, this.time);
-    drawParticles(ctx, this.particles);
-    drawPopups(ctx, this.popups);
-    drawHud(ctx, {
-      score: this.score,
-      lives: this.lives,
-      wave: this.wave,
-      best: this.best,
-      comboMult: this.comboMult,
-      player: this.player,
+function burst(x, y, color, n = 14, speed = 260) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = speed * (0.4 + Math.random() * 0.8);
+    game.particles.push({
+      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+      life: 0.5 + Math.random() * 0.3, maxLife: 0.8,
+      color, size: 4 + Math.random() * 6,
     });
-    if (this.banner && this.time < this.banner.until) {
-      drawBanner(ctx, this.banner.text, this.banner.sub, this.banner.color);
-    }
-    if (this.state === 'paused') drawPaused(ctx);
-    if (this.state === 'gameover') drawGameOver(ctx, { score: this.score, wave: this.wave, best: this.best, lastDeath: this.lastDeath });
   }
+}
 
-  frame(now) {
-    const dt = Math.min(0.05, (now - (this.lastNow || now)) / 1000 || 0);
-    this.lastNow = now;
-    this.update(dt);
-    this.render();
-    this.input.endFrame();
+function popup(x, y, text, color, size = 22) {
+  game.popups.push({ x, y, text, color, size, life: 0.9, maxLife: 0.9 });
+}
+
+function spawnPos() {
+  // Spawn at an arena edge, away from the player.
+  const side = Math.floor(Math.random() * 4);
+  const m = 30;
+  let x;
+  let y;
+  if (side === 0) { x = ARENA.x + m + Math.random() * (ARENA.w - 2 * m); y = ARENA.y + m; }
+  else if (side === 1) { x = ARENA.x + m + Math.random() * (ARENA.w - 2 * m); y = ARENA.y + ARENA.h - m; }
+  else if (side === 2) { x = ARENA.x + m; y = ARENA.y + m + Math.random() * (ARENA.h - 2 * m); }
+  else { x = ARENA.x + ARENA.w - m; y = ARENA.y + m + Math.random() * (ARENA.h - 2 * m); }
+  const d = Math.hypot(x - game.player.x, y - game.player.y);
+  if (d < 220) {
+    x = ARENA.x + ARENA.w - (x - ARENA.x);
+    y = ARENA.y + ARENA.h - (y - ARENA.y);
   }
+  return { x, y };
+}
 
-  run() {
-    const loop = (now) => {
-      this.frame(now);
-      this.raf = requestAnimationFrame(loop);
+function buildWave(wave) {
+  const comp = waveComposition(wave);
+  const count = waveEnemyCount(wave);
+  const queue = [];
+  for (let i = 0; i < count; i++) {
+    queue.push(comp[i % comp.length]);
+  }
+  // Boss wave: the last spawn is the boss (one boss, like v1).
+  if (wave % 5 === 0) {
+    queue[queue.length - 1] = TYPES.BOSS;
+  }
+  game.spawnQueue = queue;
+  game.spawnTimer = 0.5;
+  game.waveTime = 0;
+  game.goldenSpawned = false;
+  game.goldenTimer = 4 + Math.random() * 4;
+  // Bonus zone every 3rd wave: a shrinking ring, kills inside score double.
+  if (wave % 3 === 0) {
+    game.bonusZone = {
+      active: true,
+      x: ARENA.x + ARENA.w / 2,
+      y: ARENA.y + ARENA.h / 2,
+      r: 190,
     };
-    this.raf = requestAnimationFrame(loop);
+  } else {
+    game.bonusZone = null;
+  }
+  if (game.upgrades.shieldStart && !game.player.shield) game.player.shield = true;
+  audio.setWave(wave);
+  showBanner(`GELOMBANG ${wave}`, themeForWave(wave).name + (wave % 5 === 0 ? ' — RAJA DATANG!' : ''));
+  announce(`Gelombang ${wave}, tema ${themeForWave(wave).name}`);
+  if (wave % 5 === 0) audio.sfx('boss');
+}
+
+function startGame() {
+  audio.ensure();
+  audio.startMusic();
+  game.state = 'playing';
+  game.time = 0;
+  game.score = 0;
+  game.newBest = false;
+  game.wave = 1;
+  game.combo = 0;
+  game.bestCombo = 0;
+  game.comboTimer = 0;
+  game.comboWindow = TUNE.comboWindow;
+  game.comboCap = TUNE.comboCapBase;
+  game.upgrades = freshUpgrades();
+  game.player = new Player();
+  game.player.applyUpgrades(game.upgrades);
+  game.enemies = [];
+  game.orbs = [];
+  game.powerups = [];
+  game.particles = [];
+  game.popups = [];
+  game.banner = null;
+  game.shake = 0;
+  game.hitStop = 0;
+  game.deathReason = '';
+  game.autopaused = false;
+  buildWave(1);
+  announce('Game dimulai. Bentukmu harus mengalahkan bentuk musuh.');
+}
+
+function gameOver(reason) {
+  game.state = 'gameover';
+  game.deathReason = reason;
+  game.banner = null;
+  game.newBest = saveBest(game.score);
+  game.best = loadBest();
+  audio.sfx('gameover');
+  audio.stopMusic();
+  announce(`Game over. ${reason} Skor akhir ${game.score}.`);
+}
+
+function hurtPlayer(killerShape, killerName) {
+  const p = game.player;
+  if (p.invulnerable) return;
+  const res = p.hurt();
+  game.combo = 0;
+  game.comboTimer = 0;
+  game.shake = 14;
+  burst(p.x, p.y, '#e0393e', 18, 300);
+  if (res === 'shield') {
+    showBanner('PERISAI MENAHAN!', 'Perisaimu hancur, nyawa selamat', 1.2);
+    audio.sfx('bounce');
+    return;
+  }
+  const reasonVerbs = { [ROCK]: 'menghancurkan', [SCISSORS]: 'memotong', [PAPER]: 'membungkus' };
+  const reason = `${SHAPE_NAMES[killerShape]} ${reasonVerbs[killerShape]} ${SHAPE_NAMES[p.shape]}mu!`;
+  audio.sfx('hurt');
+  showBanner(reason, `Sisa nyawa: ${p.lives}`, 1.4);
+  announce(reason);
+  if (p.lives <= 0) {
+    gameOver(reason);
   }
 }
 
-function boot() {
-  const canvas = document.getElementById('game');
-  const status = document.getElementById('status');
-  const game = new Game(canvas);
-  game.run();
-  // Input global (judul / game over).
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Enter' && game.state === 'title') {
-      game.sounds.ensure();
-      game.sounds.click();
-      game.start();
-    } else if ((e.code === 'KeyR') && (game.state === 'gameover' || game.state === 'paused')) {
-      game.sounds.ensure();
-      game.start();
-    } else if (e.code === 'KeyM' && game.state === 'title') {
-      game.sounds.toggleMute();
+function killEnemy(e, index, opts = {}) {
+  const p = game.player;
+  const inZone = game.bonusZone && game.bonusZone.active
+    && Math.hypot(e.x - game.bonusZone.x, e.y - game.bonusZone.y) < game.bonusZone.r;
+  game.combo = Math.min(game.combo + 1, game.comboCap);
+  game.comboTimer = game.comboWindow;
+  game.bestCombo = Math.max(game.bestCombo, game.combo);
+  let pts = TUNE.killScore * game.combo;
+  if (e.type === TYPES.GOLDEN) pts = TUNE.goldenScore;
+  if (e.type === TYPES.BOSS) pts = TUNE.bossScore;
+  if (inZone) pts *= 2;
+  game.score += pts;
+  popup(e.x, e.y - e.r - 8, `+${pts}`, inZone ? '#ffd94a' : '#f6ead2', e.type === TYPES.BOSS || e.type === TYPES.GOLDEN ? 30 : 22);
+  burst(e.x, e.y, e.type === TYPES.GOLDEN ? '#ffd94a' : '#f2a541', e.type === TYPES.BOSS ? 30 : 14, 300);
+  game.shake = Math.max(game.shake, Math.min(4 + game.combo, 10));
+  game.hitStop = 0.045;
+  audio.sfx(e.type === TYPES.GOLDEN ? 'golden' : 'kill');
+  // Splitter: two fast minis. Boss: minis at half HP are handled on damage.
+  if (e.type === TYPES.SPLITTER) {
+    for (let i = 0; i < 2; i++) {
+      const m = makeEnemy(TYPES.MINI, e.x + (i === 0 ? -14 : 14), e.y, game.wave);
+      game.enemies.push(m);
     }
-  });
-  canvas.addEventListener('mousedown', () => {
-    game.sounds.ensure();
-    if (game.state === 'title') game.start();
-  });
-  // Status untuk pembaca layar.
-  setInterval(() => {
-    if (status) {
-      status.textContent = `BENTUK! Skor ${game.score}, nyawa ${game.lives}, gelombang ${game.wave}.`;
-    }
-  }, 2000);
-  // Hook debug UNTUK PENGUJIAN OTOMATIS (screenshot + playtest): mengatur
-  // keadaan yang bisa dicapai secara alami di dalam game, bukan mockup.
-  window.__BENTUK__ = {
-    game,
-    state: () => game.state,
-    score: () => game.score,
-    lives: () => game.lives,
-    wave: () => game.wave,
-    enemies: () => game.enemies.length,
-    start: () => game.start(),
-    setForm: (f) => { game.player.form = f; game.player.morphCooldown = 0; },
-    setLives: (n) => { game.lives = n; },
-    setWave: (n) => { game.wave = n; },
-    spawnEnemy: (form, x, y, kind) => {
-      const e = new Enemy(form, x ?? 480, y ?? 250, kind ? { kind } : {});
-      game.enemies.push(e);
-      return e.id;
-    },
-    clearEnemies: () => { game.enemies = []; game.spawnQueue = []; },
-    clearBanner: () => { game.banner = null; },
-    teleport: (x, y) => { game.player.x = x; game.player.y = y; },
-  };
+  }
+  // Power-up drop.
+  if (e.type === TYPES.GOLDEN || Math.random() < TUNE.powerupDropChance) {
+    game.powerups.push(makePowerup(randomPowerup(), e.x, e.y));
+  }
+  game.enemies.splice(index, 1);
 }
 
-boot();
+function damageBoss(e, index) {
+  e.hp -= 1;
+  game.combo = Math.min(game.combo + 1, game.comboCap);
+  game.comboTimer = game.comboWindow;
+  game.bestCombo = Math.max(game.bestCombo, game.combo);
+  const pts = 50 * game.combo;
+  game.score += pts;
+  popup(e.x, e.y - e.r - 10, `+${pts}  RAJA ${e.hp}/6`, '#ffd94a', 24);
+  burst(e.x, e.y, '#e0393e', 20, 320);
+  game.shake = 10;
+  game.hitStop = 0.05;
+  audio.sfx('kill');
+  // At half HP the boss summons 2 minis (once).
+  if (e.hp === 3 && e.summonAtHalf) {
+    e.summonAtHalf = false;
+    for (let i = 0; i < 2; i++) {
+      game.enemies.push(makeEnemy(TYPES.MINI, e.x + (i === 0 ? -60 : 60), e.y, game.wave));
+    }
+    showBanner('RAJA MEMANGGIL ANAK BUAH!', '', 1.2);
+  }
+  if (e.hp <= 0) {
+    game.score += TUNE.bossScore;
+    popup(e.x, e.y, `+${TUNE.bossScore} RAJA KALAH!`, '#ffd94a', 30);
+    burst(e.x, e.y, '#ffd94a', 40, 380);
+    audio.sfx('waveclear');
+    game.enemies.splice(index, 1);
+  } else {
+    // Knock the player back a little so the duel does not chain instantly.
+    game.player.invuln = Math.max(game.player.invuln, 0.6);
+  }
+}
+
+function bounceApart(a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const push = 26;
+  const nx = dx / d;
+  const ny = dy / d;
+  a.x -= nx * push * 0.5;
+  a.y -= ny * push * 0.5;
+  b.x += nx * push * 0.5;
+  b.y += ny * push * 0.5;
+  // Keep the player inside the arena.
+  a.x = Math.max(ARENA.x + a.r, Math.min(ARENA.x + ARENA.w - a.r, a.x));
+  a.y = Math.max(ARENA.y + a.r, Math.min(ARENA.y + ARENA.h - a.r, a.y));
+}
+
+function resolveTouch(e, index) {
+  const p = game.player;
+  const d = Math.hypot(e.x - p.x, e.y - p.y);
+  if (d > e.r + p.r) return;
+  if (p.invulnerable) {
+    bounceApart(p, e);
+    return;
+  }
+  if (beats(p.shape, e.shape)) {
+    if (e.type === TYPES.BOSS) damageBoss(e, index);
+    else killEnemy(e, index);
+  } else if (p.shape === e.shape) {
+    bounceApart(p, e);
+    audio.sfx('bounce');
+  } else {
+    hurtPlayer(e.shape, e.type);
+  }
+}
+
+function resolveOrb(o, index) {
+  const p = game.player;
+  const d = Math.hypot(o.x - p.x, o.y - p.y);
+  if (d > o.r + p.r) return;
+  if (p.invulnerable) {
+    game.orbs.splice(index, 1);
+    return;
+  }
+  if (beats(p.shape, o.shape)) {
+    game.score += 5;
+    popup(o.x, o.y, '+5', '#f6ead2', 18);
+    burst(o.x, o.y, '#f2a541', 8, 200);
+    audio.sfx('kill');
+    game.orbs.splice(index, 1);
+  } else if (p.shape === o.shape) {
+    o.vx *= -1;
+    o.vy *= -1;
+    audio.sfx('bounce');
+  } else {
+    hurtPlayer(o.shape, 'orb');
+    game.orbs.splice(index, 1);
+  }
+}
+
+function applyPowerup(kind) {
+  const p = game.player;
+  const info = { shield: 'PERISAI!', heart: 'HATI +1!', magnet: 'MAGNET!', slow: 'JAM PASIR!', star: 'BINTANG KOMBO!' }[kind];
+  audio.sfx('powerup');
+  switch (kind) {
+    case POWERUPS.SHIELD: p.shield = true; break;
+    case POWERUPS.HEART:
+      if (p.lives < p.maxLives) p.lives += 1;
+      else game.score += 100;
+      break;
+    case POWERUPS.MAGNET: p.magnetTime = 8; break;
+    case POWERUPS.SLOW: p.slowTime = 6; break;
+    case POWERUPS.STAR:
+      p.starTime = 10;
+      game.combo = Math.min(game.combo + 1, game.comboCap);
+      game.comboTimer = game.comboWindow;
+      break;
+    default: break;
+  }
+  popup(p.x, p.y - p.r - 14, info, '#ffd94a', 24);
+  burst(p.x, p.y, '#ffd94a', 10, 200);
+}
+
+function waveCleared() {
+  const bonus = TUNE.clearBonus * game.wave;
+  game.score += bonus;
+  audio.sfx('waveclear');
+  game.upgradeChoices = rollUpgrades();
+  game.upgradeHover = -1;
+  game.state = 'upgrade';
+  announce(`Gelombang ${game.wave} bersih, bonus ${bonus}. Pilih 1 peningkatan.`);
+}
+
+function chooseUpgrade(i) {
+  const u = game.upgradeChoices[i];
+  if (!u) return;
+  u.apply(game.upgrades);
+  if (game.upgrades.heal) {
+    game.player.maxLives = game.upgrades.maxLives;
+    game.player.lives = Math.min(game.player.maxLives, game.player.lives + game.upgrades.heal);
+    game.upgrades.heal = 0;
+  }
+  game.player.applyUpgrades(game.upgrades);
+  game.comboCap = game.upgrades.comboCap;
+  game.comboWindow = game.upgrades.comboWindow;
+  audio.sfx('upgrade');
+  game.wave += 1;
+  game.state = 'playing';
+  buildWave(game.wave);
+}
+
+function updatePlaying(dt) {
+  const p = game.player;
+  game.time += dt;
+  game.waveTime += dt;
+  if (game.hitStop > 0) {
+    game.hitStop -= dt;
+    return; // freeze-frame on a kill: the punch of the hit-stop.
+  }
+  if (game.shake > 0) game.shake = Math.max(0, game.shake - dt * 30);
+  if (game.banner) {
+    game.banner.t -= dt;
+    if (game.banner.t <= 0) game.banner = null;
+  }
+  // Combo timer.
+  if (game.combo > 0) {
+    game.comboTimer -= dt;
+    if (game.comboTimer <= 0 && p.starTime <= 0) {
+      game.combo = 0;
+    }
+  }
+  // Slow-mo halves enemy speed.
+  const slowMul = p.slowTime > 0 ? 0.5 : 1;
+  // Bonus zone shrinks slowly.
+  if (game.bonusZone && game.bonusZone.active) {
+    game.bonusZone.r = Math.max(70, game.bonusZone.r - dt * 6);
+  }
+  // Spawning.
+  if (game.spawnQueue.length > 0) {
+    game.spawnTimer -= dt;
+    if (game.spawnTimer <= 0) {
+      game.spawnTimer = 0.7;
+      const type = game.spawnQueue.shift();
+      const pos = spawnPos();
+      game.enemies.push(makeEnemy(type, pos.x, pos.y, game.wave));
+    }
+  }
+  // Golden enemy: 35% of waves, appears seconds 4–8.
+  if (!game.goldenSpawned && game.waveTime > game.goldenTimer) {
+    game.goldenSpawned = true;
+    if (Math.random() < TUNE.goldenChance) {
+      const pos = spawnPos();
+      game.enemies.push(makeEnemy(TYPES.GOLDEN, pos.x, pos.y, game.wave));
+      showBanner('MUSUH EMAS! 500 poin!', 'Bentuknya berganti cepat — kejar!', 1.4);
+      audio.sfx('golden');
+    }
+  }
+  // Player movement: keys, or pointer drag steering.
+  const mv = input.moveVector();
+  let dx = mv.x;
+  let dy = mv.y;
+  if ((dx === 0 && dy === 0) && input.pointer.down) {
+    const px = input.pointer.x - p.x;
+    const py = input.pointer.y - p.y;
+    const d = Math.hypot(px, py);
+    if (d > 12) {
+      dx = px / d;
+      dy = py / d;
+    }
+  }
+  p.move(dx, dy, dt);
+  p.tick(dt);
+  // Enemies.
+  for (let i = game.enemies.length - 1; i >= 0; i--) {
+    const e = game.enemies[i];
+    const orbs = updateEnemy(e, p, dt, slowMul);
+    for (const o of orbs) game.orbs.push(o);
+    resolveTouch(e, i);
+  }
+  // Orbs.
+  for (let i = game.orbs.length - 1; i >= 0; i--) {
+    const o = game.orbs[i];
+    o.x += o.vx * dt;
+    o.y += o.vy * dt;
+    o.life -= dt;
+    if (o.life <= 0 || o.x < ARENA.x || o.x > ARENA.x + ARENA.w || o.y < ARENA.y || o.y > ARENA.y + ARENA.h) {
+      game.orbs.splice(i, 1);
+      continue;
+    }
+    resolveOrb(o, i);
+  }
+  // Power-ups.
+  for (let i = game.powerups.length - 1; i >= 0; i--) {
+    const pu = game.powerups[i];
+    if (!updatePowerup(pu, p, dt)) {
+      game.powerups.splice(i, 1);
+      continue;
+    }
+    const d = Math.hypot(pu.x - p.x, pu.y - p.y);
+    if (d < pu.r + p.r) {
+      applyPowerup(pu.kind);
+      game.powerups.splice(i, 1);
+    }
+  }
+  // Particles & popups.
+  for (let i = game.particles.length - 1; i >= 0; i--) {
+    const pt = game.particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vx *= 0.92;
+    pt.vy *= 0.92;
+    pt.life -= dt;
+    if (pt.life <= 0) game.particles.splice(i, 1);
+  }
+  for (let i = game.popups.length - 1; i >= 0; i--) {
+    const pop = game.popups[i];
+    pop.y -= 42 * dt;
+    pop.life -= dt;
+    if (pop.life <= 0) game.popups.splice(i, 1);
+  }
+  // Wave clear: queue empty and no enemies left.
+  if (!game.debugHoldWave && game.spawnQueue.length === 0 && game.enemies.length === 0 && game.state === 'playing') {
+    waveCleared();
+  }
+}
+
+function morphButtonsHit(x, y) {
+  // Bottom-left morph buttons: 3 buttons, 102x52 at y=VIEW_H-66.
+  if (y < VIEW_H - 66 || y > VIEW_H - 14) return -1;
+  for (let i = 0; i < 3; i++) {
+    const bx = 30 + i * 112;
+    if (x >= bx && x <= bx + 102) return i;
+  }
+  return -1;
+}
+
+function upgradeCardsHit(x, y) {
+  const cw = 300;
+  const ch = 250;
+  const gap = 40;
+  const total = cw * 3 + gap * 2;
+  const x0 = (VIEW_W - total) / 2;
+  const y0 = 250;
+  if (y < y0 || y > y0 + ch) return -1;
+  for (let i = 0; i < 3; i++) {
+    const cx = x0 + i * (cw + gap);
+    if (x >= cx && x <= cx + cw) return i;
+  }
+  return -1;
+}
+
+const input = new Input(canvas, (action, data) => {
+  if (action === 'autopause') {
+    if (game.state === 'playing') {
+      game.state = 'paused';
+      game.autopaused = true;
+      announce('Jeda otomatis — tab berpindah.');
+    }
+    return;
+  }
+  if (action === 'pointerdown' && data) {
+    if (game.state === 'title') {
+      audio.ensure();
+      startGame();
+      return;
+    }
+    if (game.state === 'gameover') return; // R restarts from game over.
+    if (game.state === 'upgrade') {
+      const c = upgradeCardsHit(data.x, data.y);
+      if (c >= 0) chooseUpgrade(c);
+      return;
+    }
+    if (game.state === 'paused') {
+      game.state = 'playing';
+      game.autopaused = false;
+      return;
+    }
+    if (game.state === 'playing') {
+      const m = morphButtonsHit(data.x, data.y);
+      if (m >= 0) {
+        if (game.player.morph(m)) audio.sfx('morph');
+      }
+    }
+  }
+});
+
+function handlePressed(pressed) {
+  const p = game.player;
+  if (pressed.has('mute')) {
+    game.muted = !game.muted;
+    audio.setMuted(game.muted);
+    return;
+  }
+  if (game.state === 'title') {
+    if (pressed.has('start')) {
+      audio.ensure();
+      startGame();
+    }
+    return;
+  }
+  if (game.state === 'gameover') {
+    if (pressed.has('restart') || pressed.has('start')) startGame();
+    return;
+  }
+  if (game.state === 'upgrade') {
+    if (pressed.has('morph0')) chooseUpgrade(0);
+    else if (pressed.has('morph1')) chooseUpgrade(1);
+    else if (pressed.has('morph2')) chooseUpgrade(2);
+    return;
+  }
+  if (game.state === 'paused') {
+    if (pressed.has('pause') || pressed.has('start')) {
+      game.state = 'playing';
+      game.autopaused = false;
+    } else if (pressed.has('restart')) startGame();
+    return;
+  }
+  // playing
+  if (pressed.has('pause')) {
+    game.state = 'paused';
+    game.autopaused = false;
+    announce('Jeda. Tekan P untuk lanjut.');
+    return;
+  }
+  if (pressed.has('restart')) {
+    startGame();
+    return;
+  }
+  if (pressed.has('morph0') && p.morph(ROCK)) audio.sfx('morph');
+  if (pressed.has('morph1') && p.morph(SCISSORS)) audio.sfx('morph');
+  if (pressed.has('morph2') && p.morph(PAPER)) audio.sfx('morph');
+  if (pressed.has('dash')) {
+    const mv = input.moveVector();
+    if (p.startDash(mv.x, mv.y)) audio.sfx('dash');
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.05) dt = 0.05; // a tab away never fast-forwards the simulation.
+  if (dt < 0) dt = 0;
+  const pressed = input.takePressed();
+  // Hover tracking for upgrade cards (mouse position).
+  if (game.state === 'upgrade' && input.pointer.x !== 0) {
+    game.upgradeHover = upgradeCardsHit(input.pointer.x, input.pointer.y);
+  }
+  handlePressed(pressed);
+  if (game.state === 'playing') updatePlaying(dt);
+  else game.time += dt;
+  render(ctx, game);
+}
+requestAnimationFrame(frame);
+
+// ---- test hooks (used by the automated playtest; not part of gameplay) ----
+window.__bentuk = {
+  state: () => game.state,
+  score: () => game.score,
+  best: () => game.best,
+  lives: () => game.player.lives,
+  wave: () => game.wave,
+  combo: () => game.combo,
+  shape: () => game.player.shape,
+  enemies: () => game.enemies.length,
+  enemyTypes: () => game.enemies.map((e) => e.type),
+  hasBoss: () => game.enemies.some((e) => e.type === TYPES.BOSS),
+  bossHp: () => {
+    const b = game.enemies.find((e) => e.type === TYPES.BOSS);
+    return b ? b.hp : null;
+  },
+  powerups: () => game.powerups.length,
+  orbs: () => game.orbs.length,
+  muted: () => game.muted,
+  musicOn: () => audio.musicOn,
+  audioReady: () => !!audio.ctx,
+  tempo: () => audio._tempo(),
+  upgradeChoices: () => game.upgradeChoices.map((u) => u.id),
+  bonusZone: () => (game.bonusZone && game.bonusZone.active ? { x: game.bonusZone.x, y: game.bonusZone.y, r: game.bonusZone.r } : null),
+  playerPos: () => ({ x: Math.round(game.player.x), y: Math.round(game.player.y) }),
+  start: () => startGame(),
+  hurt: (shape) => {
+    game.player.invuln = 0;
+    hurtPlayer(shape ?? PAPER, 'test');
+  },
+  snapshot: () => ({
+    state: game.state,
+    score: game.score,
+    lives: game.player.lives,
+    wave: game.wave,
+    combo: game.combo,
+    shape: game.player.shape,
+    player: { x: Math.round(game.player.x), y: Math.round(game.player.y), r: game.player.r, shield: game.player.shield },
+    enemies: game.enemies.map((e) => ({ type: e.type, x: Math.round(e.x), y: Math.round(e.y), r: e.r, shape: e.shape, hp: e.hp })),
+    orbs: game.orbs.map((o) => ({ x: Math.round(o.x), y: Math.round(o.y), shape: o.shape })),
+    powerups: game.powerups.map((p) => ({ kind: p.kind, x: Math.round(p.x), y: Math.round(p.y) })),
+  }),
+  spawnAt: (type, shape, x, y) => {
+    const e = makeEnemy(type, x, y, game.wave);
+    if (shape !== undefined) e.shape = shape;
+    game.enemies.push(e);
+    return game.enemies.length;
+  },
+  spawn: (type, shape) => {
+    const pos = spawnPos();
+    const e = makeEnemy(type, pos.x, pos.y, game.wave);
+    if (shape !== undefined) e.shape = shape;
+    game.enemies.push(e);
+    return game.enemies.length;
+  },
+  dropPowerup: (kind) => {
+    game.powerups.push(makePowerup(kind, game.player.x + 40, game.player.y));
+    return game.powerups.length;
+  },
+  forceWaveClear: () => {
+    game.spawnQueue = [];
+    game.enemies = [];
+  },
+  holdWave: (v) => { game.debugHoldWave = !!v; },
+  clearEnemies: () => {
+    game.enemies = [];
+    game.orbs = [];
+  },
+  setWave: (w) => {
+    game.wave = w;
+    game.enemies = [];
+    game.spawnQueue = [];
+    buildWave(w);
+  },
+  setScore: (s) => { game.score = s; },
+};

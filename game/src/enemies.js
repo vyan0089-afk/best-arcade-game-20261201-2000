@@ -1,130 +1,175 @@
-// BENTUK! — musuh: tipe, gerak, pola spawn gelombang, boss, musuh emas.
-import { ARENA, ENEMY, FORMS, speedScale, spawnInterval, waveCount } from './config.js';
+// BENTUK! v2 — enemies: five behaviours plus the golden one and the boss.
+// Every enemy has a shape; touching the player is always an RPS duel:
+// player beats enemy -> enemy dies; same shape -> both bounce; enemy beats
+// player -> player loses a life (or a shield). The boss is a big enemy with
+// HP, a shape that changes on a timer, charges, and minion summons.
 
-let nextId = 1;
+import { ARENA, ROCK, SCISSORS, PAPER, waveSpeed } from './config.js';
 
-export class Enemy {
-  constructor(form, x, y, opts = {}) {
-    this.id = nextId++;
-    this.form = form;
-    this.kind = opts.kind || 'normal'; // normal | boss | golden
-    this.x = x;
-    this.y = y;
-    this.hp = this.kind === 'boss' ? ENEMY.boss.hp : 1;
-    this.radius = this.kind === 'boss' ? ENEMY.boss.radius : this.kind === 'golden' ? ENEMY.golden.radius : ENEMY[form].radius;
-    this.baseSpeed = this.kind === 'boss' ? ENEMY.boss.speed : this.kind === 'golden' ? ENEMY.golden.speed : ENEMY[form].speed;
-    this.speed = this.baseSpeed;
-    this.wobble = Math.random() * Math.PI * 2;
-    this.wobbleSpeed = 2 + Math.random() * 2;
-    this.cycleTimer = 0; // boss/emas: ganti bentuk berkala
-    this.cyclePeriod = this.kind === 'boss' ? 2.0 : 0.8;
-    this.flash = 0; // 0..1, menyala sebelum ganti bentuk
-    this.age = 0;
-    this.life = this.kind === 'golden' ? 6 : Infinity; // emas kabur setelah 6 detik
-    this.dead = false;
-  }
+export const TYPES = {
+  CHASER: 'chaser', // Pemburu — seeks the player, steady.
+  SHOOTER: 'shooter', // Penembak — keeps distance, fires shaped orbs.
+  SPLITTER: 'splitter', // Pembelah — splits into 2 fast minis on death.
+  DODGER: 'dodger', // Penghindar — flees when the player closes in.
+  BOUNCER: 'bouncer', // Pemantul — straight lines, bounces off walls.
+  GOLDEN: 'golden', // Emas — very fast, shape cycles, worth 500.
+  BOSS: 'boss', // Raja — big, HP bar, charges, summons minis.
+  MINI: 'mini', // Mini — small fast chaser from a splitter or the boss.
+};
 
-  update(dt, player, wave) {
-    this.age += dt;
-    if (this.kind === 'golden') this.life -= dt;
-    const s = this.speed * speedScale(wave);
-    const dx = player.x - this.x;
-    const dy = player.y - this.y;
-    const d = Math.hypot(dx, dy) || 1;
-    let vx = (dx / d) * s;
-    let vy = (dy / d) * s;
-    if (this.form === 'scissors') {
-      // Gunting: cepat, zig-zag tegak lurus arah kejar.
-      const w = Math.sin(this.age * this.wobbleSpeed + this.wobble) * 0.9;
-      vx += (-dy / d) * s * w;
-      vy += (dx / d) * s * w;
-    } else if (this.form === 'paper') {
-      // Kertas: melayang, sedikit mengejar, bergoyang lebar.
-      const w = Math.sin(this.age * 1.4 + this.wobble) * 0.7;
-      vx = (dx / d) * s * 0.7 + (-dy / d) * s * w;
-      vy = (dy / d) * s * 0.7 + (dx / d) * s * w;
+const RADIUS = {
+  [TYPES.CHASER]: 22, [TYPES.SHOOTER]: 22, [TYPES.SPLITTER]: 26,
+  [TYPES.DODGER]: 18, [TYPES.BOUNCER]: 20, [TYPES.GOLDEN]: 18,
+  [TYPES.BOSS]: 54, [TYPES.MINI]: 12,
+};
+
+const SPEED_MUL = {
+  [TYPES.CHASER]: 1.0, [TYPES.SHOOTER]: 0.85, [TYPES.SPLITTER]: 0.8,
+  [TYPES.DODGER]: 1.25, [TYPES.BOUNCER]: 1.5, [TYPES.GOLDEN]: 1.7,
+  [TYPES.BOSS]: 0.7, [TYPES.MINI]: 1.5,
+};
+
+export function randomShape() {
+  return Math.floor(Math.random() * 3);
+}
+
+export function makeEnemy(type, x, y, wave) {
+  const base = waveSpeed(wave) * (SPEED_MUL[type] || 1);
+  return {
+    type,
+    x, y,
+    r: RADIUS[type],
+    shape: randomShape(),
+    hp: type === TYPES.BOSS ? 6 : 1,
+    speed: base,
+    vx: 0, vy: 0,
+    shootCd: 1.5 + Math.random() * 1.5,
+    shapeTimer: type === TYPES.GOLDEN ? 0.4 : (type === TYPES.BOSS ? 2 : 0),
+    chargeCd: 4,
+    charging: 0,
+    summonAtHalf: type === TYPES.BOSS,
+    wobbleSeed: Math.random() * Math.PI * 2,
+    dead: false,
+    spawnAge: 0,
+  };
+}
+
+function clampToArena(e) {
+  e.x = Math.max(ARENA.x + e.r, Math.min(ARENA.x + ARENA.w - e.r, e.x));
+  e.y = Math.max(ARENA.y + e.r, Math.min(ARENA.y + ARENA.h - e.r, e.y));
+}
+
+// Move one enemy for dt seconds. Returns orbs fired this frame (shooter).
+export function updateEnemy(e, player, dt, slowMul) {
+  e.spawnAge += dt;
+  const dx = player.x - e.x;
+  const dy = player.y - e.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const nx = dx / dist;
+  const ny = dy / dist;
+  const sp = e.speed * slowMul;
+  const orbs = [];
+
+  switch (e.type) {
+    case TYPES.CHASER:
+    case TYPES.MINI: {
+      e.x += nx * sp * dt;
+      e.y += ny * sp * dt;
+      break;
     }
-    this.x += vx * dt;
-    this.y += vy * dt;
-    // Tetap di dalam arena (musuh tidak keluar layar).
-    this.x = Math.max(ARENA.x + this.radius, Math.min(ARENA.x + ARENA.w - this.radius, this.x));
-    this.y = Math.max(ARENA.y + this.radius, Math.min(ARENA.y + ARENA.h - this.radius, this.y));
-    if (this.kind === 'boss' || this.kind === 'golden') {
-      this.cycleTimer += dt;
-      const remain = this.cyclePeriod - this.cycleTimer;
-      this.flash = remain < 0.4 ? 1 - remain / 0.4 : 0;
-      if (this.cycleTimer >= this.cyclePeriod) {
-        this.cycleTimer = 0;
-        const i = FORMS.indexOf(this.form);
-        this.form = FORMS[(i + 1) % FORMS.length];
+    case TYPES.SHOOTER: {
+      // Keep ~260px away, strafe sideways; fire a shaped orb.
+      const want = 260;
+      const away = dist < want ? -1 : 1;
+      const side = Math.sin(e.wobbleSeed + e.spawnAge * 1.4);
+      e.x += (nx * away * sp * 0.7 + -ny * side * sp * 0.5) * dt;
+      e.y += (ny * away * sp * 0.7 + nx * side * sp * 0.5) * dt;
+      e.shootCd -= dt;
+      if (e.shootCd <= 0 && dist < 520) {
+        e.shootCd = 2.4;
+        orbs.push({
+          x: e.x, y: e.y, r: 9, shape: e.shape,
+          vx: nx * 240, vy: ny * 240, life: 4,
+        });
       }
+      break;
     }
-    if (this.kind === 'golden' && this.life <= 0) this.dead = true;
+    case TYPES.SPLITTER: {
+      e.x += nx * sp * dt;
+      e.y += ny * sp * dt;
+      break;
+    }
+    case TYPES.DODGER: {
+      // Flee when close, wander otherwise.
+      if (dist < 200) {
+        e.x += -nx * sp * dt;
+        e.y += -ny * sp * dt;
+      } else {
+        e.x += Math.cos(e.wobbleSeed + e.spawnAge * 2.1) * sp * 0.6 * dt;
+        e.y += Math.sin(e.wobbleSeed * 1.3 + e.spawnAge * 1.7) * sp * 0.6 * dt;
+      }
+      break;
+    }
+    case TYPES.BOUNCER: {
+      if (e.vx === 0 && e.vy === 0) {
+        const a = Math.random() * Math.PI * 2;
+        e.vx = Math.cos(a);
+        e.vy = Math.sin(a);
+      }
+      e.x += e.vx * sp * dt;
+      e.y += e.vy * sp * dt;
+      if (e.x - e.r < ARENA.x || e.x + e.r > ARENA.x + ARENA.w) e.vx *= -1;
+      if (e.y - e.r < ARENA.y || e.y + e.r > ARENA.y + ARENA.h) e.vy *= -1;
+      break;
+    }
+    case TYPES.GOLDEN: {
+      e.shapeTimer -= dt;
+      if (e.shapeTimer <= 0) {
+        e.shapeTimer = 0.4;
+        e.shape = (e.shape + 1) % 3;
+      }
+      // Fast, keeps a little distance, darts around.
+      const flee = dist < 140 ? -1 : 0.4;
+      e.x += (nx * flee * sp + Math.cos(e.spawnAge * 3) * sp * 0.5) * dt;
+      e.y += (ny * flee * sp + Math.sin(e.spawnAge * 2.6) * sp * 0.5) * dt;
+      break;
+    }
+    case TYPES.BOSS: {
+      e.shapeTimer -= dt;
+      if (e.shapeTimer <= 0) {
+        e.shapeTimer = 2;
+        e.shape = (e.shape + 1 + Math.floor(Math.random() * 2)) % 3;
+      }
+      e.chargeCd -= dt;
+      if (e.charging > 0) {
+        e.charging -= dt;
+        e.x += e.vx * sp * 2.6 * dt;
+        e.y += e.vy * sp * 2.6 * dt;
+      } else if (e.chargeCd <= 0 && dist < 520) {
+        e.chargeCd = 4;
+        e.charging = 0.55;
+        e.vx = nx;
+        e.vy = ny;
+      } else {
+        e.x += nx * sp * dt;
+        e.y += ny * sp * dt;
+      }
+      break;
+    }
+    default: break;
   }
+  clampToArena(e);
+  return orbs;
 }
 
-// Titik spawn di tepi arena, minimal 140px dari pemain.
-export function spawnPosition(player) {
-  for (let tries = 0; tries < 12; tries++) {
-    const edge = Math.floor(Math.random() * 4);
-    let x;
-    let y;
-    if (edge === 0) {
-      x = ARENA.x + Math.random() * ARENA.w;
-      y = ARENA.y + 8;
-    } else if (edge === 1) {
-      x = ARENA.x + Math.random() * ARENA.w;
-      y = ARENA.y + ARENA.h - 8;
-    } else if (edge === 2) {
-      x = ARENA.x + 8;
-      y = ARENA.y + Math.random() * ARENA.h;
-    } else {
-      x = ARENA.x + ARENA.w - 8;
-      y = ARENA.y + Math.random() * ARENA.h;
-    }
-    if (Math.hypot(x - player.x, y - player.y) >= 140) return { x, y };
-  }
-  return { x: ARENA.x + ARENA.w / 2, y: ARENA.y + 8 };
+// Composition of a wave: which types appear, in what order of unlocking.
+export function waveComposition(wave) {
+  const list = [TYPES.CHASER];
+  if (wave >= 3) list.push(TYPES.DODGER);
+  if (wave >= 4) list.push(TYPES.BOUNCER);
+  if (wave >= 6) list.push(TYPES.SPLITTER);
+  if (wave >= 7) list.push(TYPES.SHOOTER);
+  return list;
 }
 
-// Antrean spawn satu gelombang: pola yang terbaca (garis, cincin, aliran).
-// Mengembalikan daftar { form, at } — detik relatif sejak gelombang mulai.
-export function buildWaveQueue(n, player) {
-  const count = waveCount(n);
-  const interval = spawnInterval(n);
-  const queue = [];
-  const isBossWave = n % 5 === 0;
-  const pool = n === 1 ? ['rock'] : n === 2 ? ['rock', 'paper'] : FORMS;
-  let t = 0.5;
-  if (isBossWave) {
-    // Boss di tengah + 6 pengawal.
-    queue.push({ form: 'rock', at: 0.5, boss: true });
-    for (let i = 0; i < 6; i++) {
-      queue.push({ form: pool[i % pool.length], at: 1.2 + i * 0.7 });
-    }
-    return queue;
-  }
-  const pattern = n % 3;
-  for (let i = 0; i < count; i++) {
-    let form;
-    if (pattern === 0) {
-      // Garis: satu jenis per kelompok 3.
-      form = pool[Math.floor(i / 3) % pool.length];
-    } else if (pattern === 1) {
-      // Cincin: jenis berselang-seling.
-      form = pool[i % pool.length];
-    } else {
-      // Aliran: acak.
-      form = pool[Math.floor(Math.random() * pool.length)];
-    }
-    queue.push({ form, at: t });
-    t += interval * (0.7 + Math.random() * 0.6);
-  }
-  return queue;
-}
-
-export function spawnFromQueue(entry, player) {
-  const p = spawnPosition(player);
-  if (entry.boss) return new Enemy('rock', ARENA.x + ARENA.w / 2, ARENA.y + 60, { kind: 'boss' });
-  return new Enemy(entry.form, p.x, p.y);
-}
+export { ROCK, SCISSORS, PAPER };

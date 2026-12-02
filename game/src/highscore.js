@@ -1,5 +1,7 @@
-// BENTUK! — skor tertinggi tersimpan (localStorage, gagal dengan aman).
-const KEY = 'bentuk-best-v1';
+// BENTUK! v2 — best score in localStorage, guarded so a blocked storage
+// never crashes the game.
+
+const KEY = 'bentuk-best-v2';
 
 export function loadBest() {
   try {
@@ -10,10 +12,14 @@ export function loadBest() {
   }
 }
 
-export function saveBest(value) {
+export function saveBest(score) {
   try {
-    window.localStorage.setItem(KEY, String(Math.floor(value)));
-    return true;
+    const prev = loadBest();
+    if (score > prev) {
+      window.localStorage.setItem(KEY, String(Math.floor(score)));
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
